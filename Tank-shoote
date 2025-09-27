@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Tank Shooter Pixel</title>
+<style>
+  body { margin: 0; background: #14141E; display: flex; justify-content: center; align-items: center; height: 100vh; }
+  canvas { border: 4px solid #3C3C50; image-rendering: pixelated; touch-action: none; }
+  #hud { position: absolute; top: 10px; left: 10px; color: #EEE; font-family: monospace; font-size: 14px; }
+  .shoot-btn { position: absolute; bottom: 20px; right: 20px; width: 70px; height: 70px; background: #FF5050; border-radius: 50%; font-size: 20px; }
+  .joystick { position: absolute; bottom: 20px; left: 20px; width: 120px; height: 120px; background: rgba(50,50,50,0.5); border-radius: 50%; touch-action: none; }
+  .joystick-inner { width: 50px; height: 50px; background: rgba(200,200,200,0.8); border-radius: 50%; position: absolute; top: 35px; left: 35px; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+<div id="hud"></div>
+<div class="shoot-btn" id="shoot">●</div>
+<div class="joystick" id="joystick"><div class="joystick-inner" id="joystickInner"></div></div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const hud = document.getElementById('hud');const WIDTH = 800, HEIGHT = 600; const PLAYER_SIZE = 24, ENEMY_SIZE = 24, BULLET_SIZE = 6; const PLAYER_SPEED = 150, BULLET_SPEED = 400, ENEMY_SPEED = 100; let bullets = [], enemies = []; let waveNumber = 0, nextWaveTime = performance.now() + 15000;
+
+// Player let player = { x: WIDTH/2, y: HEIGHT/2, angle: 0, score: 0 };
+
+// Joystick const joystick = document.getElementById('joystick'); const joystickInner = document.getElementById('joystickInner'); let joystickTouchId = null; let joystickVec = { x: 0, y: 0 };
+
+joystick.addEventListener('touchstart', e => { e.preventDefault(); let t = e.changedTouches[0]; joystickTouchId = t.identifier; updateJoystick(t); }); joystick.addEventListener('touchmove', e => { e.preventDefault(); for (let t of e.changedTouches) { if (t.identifier === joystickTouchId) updateJoystick(t); } }); joystick.addEventListener('touchend', e => { e.preventDefault(); for (let t of e.changedTouches) { if (t.identifier === joystickTouchId) { joystickTouchId = null; joystickVec = {x:0,y:0}; joystickInner.style.left = '35px'; joystickInner.style.top = '35px'; } } }); function updateJoystick(touch) { let rect = joystick.getBoundingClientRect(); let cx = rect.left + rect.width/2; let cy = rect.top + rect.height/2; let dx = touch.clientX - cx; let dy = touch.clientY - cy; let dist = Math.min(Math.hypot(dx,dy), rect.width/2 - 25); let angle = Math.atan2(dy, dx); joystickInner.style.left = ${35 + dist*Math.cos(angle)}px; joystickInner.style.top = ${35 + dist*Math.sin(angle)}px; joystickVec.x = dx/ (rect.width/2); joystickVec.y = dy/ (rect.height/2); }
+
+// Shoot button const shootBtn = document.getElementById('shoot'); shootBtn.addEventListener('touchstart', e => { e.preventDefault(); shoot(); });
+
+function shoot() { let vx = Math.cos(player.angle) * BULLET_SPEED / 60; let vy = Math.sin(player.angle) * BULLET_SPEED / 60; bullets.push({ x: player.x, y: player.y, vx, vy }); }
+
+function spawnEnemy() { let side = ['top','bottom','left','right'][Math.floor(Math.random()*4)]; let x, y; if(side==='top'){x=Math.random()*WIDTH;y=-ENEMY_SIZE;} else if(side==='bottom'){x=Math.random()*WIDTH;y=HEIGHT+ENEMY_SIZE;} else if(side==='left'){x=-ENEMY_SIZE;y=Math.random()*HEIGHT;} else{x=WIDTH+ENEMY_SIZE;y=Math.random()*HEIGHT;} enemies.push({x,y,angle:Math.random()Math.PI2}); }
+
+function update(dt){ // Move player if(Math.hypot(joystickVec.x, joystickVec.y)>0.1){ player.angle = Math.atan2(joystickVec.y, joystickVec.x); player.x += Math.cos(player.angle)PLAYER_SPEEDdt; player.y += Math.sin(player.angle)PLAYER_SPEEDdt; } player.x = Math.max(PLAYER_SIZE/2, Math.min(WIDTH-PLAYER_SIZE/2, player.x)); player.y = Math.max(PLAYER_SIZE/2, Math.min(HEIGHT-PLAYER_SIZE/2, player.y));
+
+// bullets bullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy;}); bullets = bullets.filter(b=>b.x>0&&b.x<WIDTH&&b.y>0&&b.y<HEIGHT);
+
+// enemies move enemies.forEach(e=>{ let dx=player.x-e.x, dy=player.y-e.y; let dist=Math.hypot(dx,dy); e.x += (dx/dist)ENEMY_SPEEDdt; e.y += (dy/dist)ENEMY_SPEEDdt; e.angle = Math.atan2(dy,dx); });
+
+// collisions bullets.forEach((b,bi)=>{ enemies.forEach((e,ei)=>{ if(Math.abs(b.x-e.x)<ENEMY_SIZE/2 && Math.abs(b.y-e.y)<ENEMY_SIZE/2){ bullets.splice(bi,1); enemies.splice(ei,1); player.score++; } }); });
+
+// waves if(performance.now()>=nextWaveTime){ waveNumber++; for(let i=0;i<3+waveNumber;i++) spawnEnemy(); nextWaveTime = performance.now()+15000; } }
+
+function draw(){ // draw grass background for(let i=0;i<WIDTH;i+=16){ for(let j=0;j<HEIGHT;j+=16){ ctx.fillStyle = (i+j)%32===0?'#228B22':'#2E8B57'; ctx.fillRect(i,j,16,16); } }
+
+// player tank ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.angle); ctx.fillStyle='#78C8FF'; ctx.fillRect(-PLAYER_SIZE/2,-PLAYER_SIZE/2,PLAYER_SIZE,PLAYER_SIZE); ctx.restore();
+
+// bullets ctx.fillStyle='#FFE678'; bullets.forEach(b=>ctx.fillRect(b.x-BULLET_SIZE/2,b.y-BULLET_SIZE/2,BULLET_SIZE,BULLET_SIZE));
+
+// enemies ctx.fillStyle='#FF5050'; enemies.forEach(e=>{ ctx.save(); ctx.translate(e.x,e.y); ctx.rotate(e.angle); ctx.fillRect(-ENEMY_SIZE/2,-ENEMY_SIZE/2,ENEMY_SIZE,ENEMY_SIZE); ctx.restore(); });
+
+// HUD let timeLeft=Math.max(0,Math.floor((nextWaveTime-performance.now())/1000)); let min=Math.floor(timeLeft/60), sec=timeLeft%60; hud.innerHTML=Score: ${player.score}<br>Wave: ${waveNumber}<br>Próxima onda em: ${min.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}; }
+
+let lastTime=performance.now(); function loop(){ let now=performance.now(); let dt=(now-lastTime)/1000; lastTime=now; update(dt); draw(); requestAnimationFrame(loop); } loop(); </script>
+
+</body>
+</html>
